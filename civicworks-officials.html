@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CivicWorks — Government Officials Portal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap');
+  :root{
+    --ink:#2B2B2A; --paper:#F5F1E8; --paper-dim:#EDE7D8; --line:#D8D0BF;
+    --orange:#E1592C; --yellow:#F2B33D; --teal:#2C7A7B; --green:#4A7C3F;
+    --muted:#5b5850; --muted2:#8a8574;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; color:var(--ink); font-family:'IBM Plex Sans',sans-serif; min-height:100vh; }
+  body{
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px),
+      linear-gradient(180deg, var(--paper-dim) 0%, var(--paper) 240px);
+    background-size: 34px 34px, 34px 34px, 100% 100%;
+    background-position: -1px -1px, -1px -1px, 0 0;
+  }
+  .mono{ font-family:'IBM Plex Mono',monospace; }
+  .spin{ animation:spin 1s linear infinite; } @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* ---- Government masthead ---- */
+  .gov-strip{ height:14px; background:linear-gradient(180deg, #FF9933 0 34%, #FFFFFF 34% 67%, #128807 67% 100%); }
+  .gov-topbar{ background:#1a2233; color:#e8e6df; font-size:11.5px; }
+  .gov-topbar-inner{ max-width:1040px; margin:0 auto; padding:5px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .gov-topbar a{ color:#e8e6df; text-decoration:underline; }
+  .gov-topbar-links{ display:flex; align-items:center; gap:10px; }
+  .a-btn{ background:none; border:1px solid #55607a; color:#e8e6df; border-radius:3px; font-size:10px; padding:1px 6px; cursor:pointer; }
+  .gov-masthead{ background:white; border-bottom:3px solid var(--ink); }
+  .gov-masthead-inner{ max-width:1040px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:14px; }
+  .gov-seal{ color:var(--orange); flex-shrink:0; }
+  .gov-masthead-title{ font-family:'Oswald',sans-serif; font-weight:700; font-size:20px; text-transform:uppercase; letter-spacing:.02em; }
+  .gov-masthead-sub{ font-size:12px; color:var(--muted2); margin-top:2px; }
+
+  /* ---- Footer ---- */
+  .gov-footer{ background:#1a2233; color:#cfcabd; padding:22px 20px 26px; margin-top:20px; }
+  .gov-footer-inner{ max-width:1040px; margin:0 auto; text-align:center; font-size:12px; line-height:1.8; }
+  .gov-footer-links a{ color:#cfcabd; text-decoration:underline; margin:0 4px; }
+  .gov-footer-disclaimer{ margin-top:8px; font-size:11px; color:#8b93a8; }
+
+  header{ display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:2px solid var(--ink); background:var(--paper-dim); position:sticky; top:0; z-index:10; flex-wrap:wrap; gap:10px; }
+  .brand{ font-family:'Oswald',sans-serif; font-weight:700; font-size:17px; letter-spacing:.02em; }
+  .brand span{ color:var(--orange); }
+  .dept-chip{ display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; padding:6px 12px; border-radius:20px; color:white; }
+  .header-right{ display:flex; align-items:center; gap:10px; }
+  .logout-btn{ background:none; border:1.5px solid var(--line); border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; color:var(--ink); }
+
+  main{ padding:28px 20px 60px; max-width:960px; margin:0 auto; }
+  .eyebrow{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:13px; letter-spacing:.1em; color:var(--muted2); margin-bottom:6px; }
+  h2.title{ font-family:'Oswald',sans-serif; font-size:26px; margin:0 0 20px; text-transform:uppercase; }
+
+  /* ---- Login ---- */
+  #login-view{ display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+  .login-card{ width:100%; max-width:460px; background:white; border:2px solid var(--ink); border-radius:10px; padding:28px; box-shadow:0 18px 40px rgba(43,43,42,0.18); }
+  .login-logo{ font-family:'Oswald',sans-serif; font-weight:700; font-size:22px; text-align:center; margin-bottom:4px; }
+  .login-logo span{ color:var(--orange); }
+  .login-sub{ text-align:center; font-size:12px; color:var(--muted2); margin-bottom:22px; text-transform:uppercase; letter-spacing:.06em; }
+  .auth-toggle{ display:flex; border:1.5px solid var(--line); border-radius:6px; overflow:hidden; margin-bottom:18px; }
+  .auth-toggle button{ flex:1; padding:9px 0; border:none; background:white; font-size:13px; font-weight:600; cursor:pointer; color:var(--ink); }
+  .auth-toggle button.active{ background:var(--ink); color:var(--paper); }
+  .dept-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .dept-btn{ display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:12px; border-radius:8px; border:2px solid var(--line); background:white; cursor:pointer; text-align:left; }
+  .dept-btn .dept-icon{ width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; margin-bottom:2px; }
+  .dept-btn .dept-icon svg{ width:14px; height:14px; }
+  .dept-btn .dept-name{ font-size:12px; font-weight:700; }
+  .dept-btn.selected{ border-color:var(--ink); background:var(--paper-dim); }
+  .super-btn{ width:100%; display:flex; align-items:center; gap:8px; padding:12px; border-radius:8px; border:2px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; margin-bottom:16px; font-weight:700; font-size:12px; }
+  label.field-label{ display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px; }
+  .input{ width:100%; padding:10px 12px; border-radius:6px; border:1.5px solid var(--line); font-size:14px; background:white; color:var(--ink); margin-bottom:14px; font-family:'IBM Plex Sans',sans-serif; }
+  .input:focus, select:focus, button:focus-visible{ outline:2px solid var(--orange); outline-offset:1px; }
+  .submit-btn{ width:100%; padding:12px 0; border-radius:6px; border:none; background:var(--orange); color:white; font-family:'Oswald',sans-serif; font-size:15px; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+  .submit-btn:disabled{ background:var(--line); cursor:not-allowed; }
+  .login-error{ font-size:12px; color:var(--orange); margin-bottom:10px; display:none; }
+  .login-success{ font-size:12px; color:var(--green); margin-bottom:10px; display:none; }
+  .login-hint{ font-size:11px; color:var(--muted2); text-align:center; margin-top:14px; line-height:1.6; }
+  .link-btn{ background:none; border:none; color:var(--teal); font-size:12px; cursor:pointer; text-decoration:underline; padding:0; }
+  .forgot-row{ display:flex; justify-content:flex-end; margin-top:-8px; margin-bottom:14px; }
+  .otp-banner{ background:var(--paper-dim); border:1.5px dashed var(--muted2); border-radius:6px; padding:10px 12px; font-size:12px; color:var(--muted); margin-bottom:14px; }
+  .otp-banner strong{ font-family:'IBM Plex Mono',monospace; color:var(--ink); font-size:14px; }
+  .otp-input{ letter-spacing:.5em; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:18px; }
+  .back-row{ text-align:center; margin-top:10px; }
+
+  /* ---- Dashboard ---- */
+  .stat-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:24px; }
+  .stat-card{ border:1.5px solid var(--line); border-radius:8px; padding:12px 14px; background:white; }
+  .stat-card .label-row{ display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .stat-card .label-row svg{ width:15px; height:15px; }
+  .stat-card .label{ font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .stat-card .value{ font-family:'IBM Plex Mono',monospace; font-size:26px; font-weight:700; }
+
+  .chart-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:26px; }
+  .chart-card{ border:1.5px solid var(--line); border-radius:8px; padding:14px; background:white; }
+  .chart-card .chart-title{ font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px; text-transform:uppercase; letter-spacing:.03em; }
+  .chart-card canvas{ max-height:180px; }
+
+  .filters{ display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+  select.filter{ padding:7px 10px; border-radius:6px; border:1.5px solid var(--line); font-size:12px; background:white; color:var(--ink); }
+
+  .table-wrap{ border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .table-head, .table-row{ display:grid; grid-template-columns:90px 1fr 130px 150px 130px; align-items:center; padding:10px 14px; }
+  .table-head{ background:var(--ink); color:var(--paper); font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  .table-row{ font-size:13px; background:white; border-top:1px solid var(--line); cursor:pointer; }
+  .table-row .loc-cell{ display:flex; align-items:center; gap:8px; }
+  .table-row .loc-cell img{ width:24px; height:24px; border-radius:4px; object-fit:cover; }
+  .cat-cell{ display:flex; align-items:center; gap:6px; }
+  .cat-cell span{ font-size:12px; }
+  .empty-row{ padding:20px; text-align:center; color:var(--muted2); font-size:13px; }
+  .stamp{ display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; color:white; flex-shrink:0; }
+  .stamp svg{ width:14px; height:14px; }
+
+  .dept-tabs{ display:flex; gap:6px; margin-bottom:20px; flex-wrap:wrap; }
+  .dept-tab{ padding:8px 14px; border-radius:20px; border:1.5px solid var(--line); background:white; font-size:12px; font-weight:600; cursor:pointer; color:var(--ink); }
+  .dept-tab.active{ color:white; border-color:var(--accent); background:var(--accent); }
+
+  .overlay{ position:fixed; inset:0; background:rgba(43,43,42,.55); display:none; align-items:center; justify-content:center; z-index:50; padding:20px; }
+  .overlay.open{ display:flex; }
+  .docket{ background:var(--paper); width:340px; max-width:100%; border:2px solid var(--ink); position:relative; }
+  .docket-close{ position:absolute; top:10px; right:10px; background:none; border:none; cursor:pointer; color:var(--ink); }
+  .docket-close svg{ width:18px; height:18px; }
+  .docket-body{ padding:22px 22px 14px; }
+  .docket-label{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:12px; letter-spacing:.12em; font-weight:600; }
+  .docket-ticket{ font-family:'IBM Plex Mono',monospace; font-size:28px; font-weight:700; margin-top:4px; }
+  .docket-cat-row{ display:flex; align-items:center; gap:8px; margin-top:12px; font-weight:600; }
+  .docket-detail{ margin-top:14px; font-size:13px; line-height:1.6; }
+  .docket-detail svg{ width:13px; height:13px; vertical-align:-2px; margin-right:5px; }
+  .docket-coords{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--teal); }
+  .docket-desc{ margin-top:4px; color:var(--muted); }
+  .docket-reporter{ margin-top:8px; font-size:12px; color:var(--muted2); }
+  .perforation{ border-top:2px dashed var(--ink); position:relative; }
+  .perforation::before, .perforation::after{ content:''; position:absolute; top:-11px; width:20px; height:20px; border-radius:50%; background:white; border:2px solid var(--ink); }
+  .perforation::before{ left:-11px; } .perforation::after{ right:-11px; }
+  .docket-footer{ padding:14px 22px 20px; display:flex; justify-content:space-between; align-items:center; font-family:'IBM Plex Mono',monospace; font-size:11px; }
+
+  @media (max-width:640px){
+    .chart-grid{ grid-template-columns:1fr; }
+    .table-head, .table-row{ grid-template-columns:70px 1fr 90px; }
+    .table-head span:nth-child(4), .table-head span:nth-child(5),
+    .table-row > span:nth-child(4), .table-row > span:nth-child(5){ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="gov-strip"></div>
+<div class="gov-topbar">
+  <div class="gov-topbar-inner">
+    <span>Guntur Municipal Corporation &nbsp;|&nbsp; Government Officials Service Portal</span>
+    <div class="gov-topbar-links">
+      <button class="a-btn" onclick="adjustFontSize(-1)">A-</button>
+      <button class="a-btn" onclick="adjustFontSize(0)">A</button>
+      <button class="a-btn" onclick="adjustFontSize(1)">A+</button>
+      <a href="#main-content">Skip to Main Content</a>
+    </div>
+  </div>
+</div>
+<div class="gov-masthead">
+  <div class="gov-masthead-inner">
+    <span class="gov-seal">
+      <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="24" cy="24" r="21"/>
+        <circle cx="24" cy="24" r="14"/>
+        <path d="M24 3v42M3 24h42M9.3 9.3l29.4 29.4M38.7 9.3 9.3 38.7"/>
+        <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+      </svg>
+    </span>
+    <div>
+      <div class="gov-masthead-title">CivicWorks</div>
+      <div class="gov-masthead-sub">Internal Grievance Management System — Authorized Personnel Only</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== LOGIN VIEW ===================== -->
+<div id="login-view">
+  <div class="login-card">
+    <div class="login-logo">CIVIC<span>WORKS</span></div>
+    <div class="login-sub">Government Officials Portal</div>
+
+    <div class="auth-toggle" id="mode-toggle">
+      <button id="toggle-login" class="active" onclick="setAuthMode('login')">Log In</button>
+      <button id="toggle-signup" onclick="setAuthMode('signup')">Create Login</button>
+    </div>
+
+    <!-- STEP: credentials -->
+    <div id="credentials-step">
+      <div class="login-error" id="cred-error"></div>
+
+      <div id="signup-dept-field" style="display:none;">
+        <label class="field-label">Select your department</label>
+        <div class="dept-grid" id="dept-grid"></div>
+        <button type="button" class="super-btn" id="super-btn" onclick="selectSuperAdmin()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 2 3 7v6c0 5 4 9 9 9s9-4 9-9V7l-9-5Z"/></svg>
+          Municipal Commissioner (All Departments)
+        </button>
+      </div>
+
+      <label class="field-label">Username</label>
+      <input class="input" id="cred-username" placeholder="Department username" />
+      <div id="signup-mobile-field" style="display:none;">
+        <label class="field-label">Registered mobile number</label>
+        <input class="input" id="cred-mobile" placeholder="10-digit mobile number" maxlength="10" />
+      </div>
+      <label class="field-label">Password</label>
+      <input class="input" id="cred-password" type="password" placeholder="••••••••" />
+      <div class="forgot-row" id="forgot-row">
+        <button class="link-btn" onclick="startForgotPassword()">Forgot password?</button>
+      </div>
+      <button class="submit-btn" id="cred-submit" onclick="handleAuthSubmit()">Log In</button>
+      <div class="login-hint" id="login-hint">
+        Roads: roads / roads123 · Electricity: electricity / electricity123<br/>
+        Water: water / water123 · Sanitation: sanitation / sanitation123 · Commissioner: admin / admin123
+      </div>
+    </div>
+
+    <!-- STEP: OTP -->
+    <div id="otp-step" style="display:none;">
+      <div class="login-error" id="otp-error"></div>
+      <div class="otp-banner" id="otp-banner"></div>
+      <label class="field-label">Enter 6-digit OTP</label>
+      <input class="input otp-input" id="otp-input" maxlength="6" placeholder="••••••" />
+      <button class="submit-btn" onclick="verifyOtpStep()">Verify &amp; Continue</button>
+      <div class="back-row">
+        <button class="link-btn" onclick="resendOtp()">Resend OTP</button>
+        &nbsp;·&nbsp;
+        <button class="link-btn" onclick="cancelOtpStep()">Use different details</button>
+      </div>
+    </div>
+
+    <!-- STEP: forgot password lookup -->
+    <div id="forgot-lookup-step" style="display:none;">
+      <div class="login-error" id="forgot-error"></div>
+      <label class="field-label">Username</label>
+      <input class="input" id="forgot-username" placeholder="Your department username" />
+      <button class="submit-btn" onclick="sendForgotOtp()">Send Reset OTP</button>
+      <div class="back-row"><button class="link-btn" onclick="cancelForgot()">Back to Log In</button></div>
+    </div>
+
+    <!-- STEP: forgot password reset -->
+    <div id="forgot-reset-step" style="display:none;">
+      <div class="login-error" id="reset-error"></div>
+      <div class="login-success" id="reset-success"></div>
+      <div class="otp-banner" id="reset-otp-banner"></div>
+      <label class="field-label">Enter 6-digit OTP</label>
+      <input class="input otp-input" id="reset-otp-input" maxlength="6" placeholder="••••••" />
+      <label class="field-label">New password</label>
+      <input class="input" id="reset-new-password" type="password" placeholder="••••••••" />
+      <button class="submit-btn" onclick="confirmPasswordReset()">Reset Password</button>
+      <div class="back-row"><button class="link-btn" onclick="cancelForgot()">Back to Log In</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== DASHBOARD VIEW ===================== -->
+<div id="dashboard-app" style="display:none;">
+  <header>
+    <div class="brand">CIVIC<span>WORKS</span> <span style="color:var(--muted2); font-size:12px; text-transform:none; letter-spacing:0; font-family:'IBM Plex Sans',sans-serif; font-weight:500;">Officials Portal</span></div>
+    <div class="header-right">
+      <span class="dept-chip" id="dept-chip"></span>
+      <button class="logout-btn" onclick="logout()">Log Out</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow" id="dash-eyebrow">Ward Overview — Guntur</div>
+    <h2 class="title" id="dash-title">Dashboard</h2>
+
+    <div class="dept-tabs" id="dept-tabs" style="display:none;"></div>
+    <div class="stat-grid" id="stat-grid"></div>
+
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title" id="chart1-title">Reports by Category</div>
+        <canvas id="chart-category"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Status Breakdown</div>
+        <canvas id="chart-status"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card" style="margin-bottom:26px;">
+      <div class="chart-title">Cumulative Reports (last 28 days)</div>
+      <canvas id="chart-trend"></canvas>
+    </div>
+
+    <div class="filters">
+      <select class="filter" id="filter-cat" onchange="renderTable()" style="display:none;">
+        <option value="all">All categories</option>
+      </select>
+      <select class="filter" id="filter-status" onchange="renderTable()">
+        <option value="all">All statuses</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-head"><span>Ticket</span><span>Location</span><span>Category</span><span>Severity</span><span>Status</span></div>
+      <div id="table-body"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== DOCKET MODAL ===================== -->
+<div class="overlay" id="overlay" onclick="if(event.target===this) closeDocket()">
+  <div class="docket">
+    <button class="docket-close" onclick="closeDocket()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="docket-body">
+      <div class="docket-label" id="docket-label">Work Order Docket</div>
+      <div class="docket-ticket" id="docket-ticket"></div>
+      <div class="docket-cat-row">
+        <span class="stamp" id="docket-stamp"></span>
+        <span id="docket-catname"></span>
+      </div>
+      <div class="docket-detail">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="docket-loc"></span>
+        </div>
+        <div class="docket-coords" id="docket-coords" style="display:none;"></div>
+        <div class="docket-desc" id="docket-desc"></div>
+        <div class="docket-reporter" id="docket-reporter"></div>
+      </div>
+    </div>
+    <div class="perforation"></div>
+    <div class="docket-footer">
+      <span>STATUS:
+        <select id="docket-status-select" class="filter" style="padding:2px 6px; font-size:11px;" onchange="updateDocketStatus(this.value)"></select>
+      </span>
+      <span id="docket-date"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Config
+   ============================================================ */
+const COLORS = { ink:'#2B2B2A', orange:'#E1592C', yellow:'#F2B33D', teal:'#2C7A7B', green:'#4A7C3F' };
+const ICONS = {
+  pothole: '<path d="M3 21h18M6 21V9l6-5 6 5v12M9 21v-6h6v6"/>',
+  streetlight: '<path d="M12 2a5 5 0 0 1 5 5c0 3-2 4-2 7h-6c0-3-2-4-2-7a5 5 0 0 1 5-5Z"/><path d="M12 14v7M9 21h6"/>',
+  water: '<path d="M12 2s7 7.5 7 12.5A7 7 0 0 1 5 14.5C5 9.5 12 2 12 2Z"/>',
+  garbage: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m-9 0 1 14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-14"/>'
+};
+const CATEGORIES = {
+  pothole:     { label:'Pothole',            color:COLORS.orange, dept:'Roads & Infrastructure Dept.' },
+  streetlight: { label:'Broken Streetlight', color:COLORS.yellow, dept:'Electricity Dept.' },
+  water:       { label:'Water Leak',         color:COLORS.teal,   dept:'Water Works Dept.' },
+  garbage:     { label:'Garbage Issue',      color:COLORS.green,  dept:'Sanitation Dept.' },
+};
+const STATUSES = ['Reported','Acknowledged','In Progress','Resolved'];
+const STATUS_COLOR = { Reported:COLORS.orange, Acknowledged:COLORS.yellow, 'In Progress':COLORS.teal, Resolved:COLORS.green };
+
+const DEFAULT_OFFICIAL_ACCOUNTS = [
+  { username:'roads', password:'roads123', mobile:'9876500001', role:'dept', category:'pothole', name:'Roads & Infrastructure Dept.' },
+  { username:'electricity', password:'electricity123', mobile:'9876500002', role:'dept', category:'streetlight', name:'Electricity Dept.' },
+  { username:'water', password:'water123', mobile:'9876500003', role:'dept', category:'water', name:'Water Works Dept.' },
+  { username:'sanitation', password:'sanitation123', mobile:'9876500004', role:'dept', category:'garbage', name:'Sanitation Dept.' },
+  { username:'admin', password:'admin123', mobile:'9876500005', role:'super', name:'Municipal Commissioner' },
+];
+
+function svgIcon(cat, size=14){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" width="${size}" height="${size}">${ICONS[cat]}</svg>`; }
+function daysAgo(n){ const d=new Date(); d.setDate(d.getDate()-n); return d; }
+function ticketNo(seq){ return `GNT-2026-${String(seq).padStart(5,'0')}`; }
+function maskMobile(m){ return m && m.length >= 4 ? 'XXXXXX' + m.slice(-4) : m; }
+
+/* ============================================================
+   Real OTP backend — same as the citizen portal (see its comment
+   for the full explanation and deployment README).
+   ============================================================ */
+const OTP_API_BASE = ''; // <- paste your deployed backend URL here
+
+async function sendRealOtp(mobile){
+  const res = await fetch(`${OTP_API_BASE}/api/otp/send`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile }),
+  });
+  if(!res.ok){ const err = await res.json().catch(()=>({})); throw new Error(err.error || 'Could not send OTP.'); }
+  return res.json();
+}
+async function verifyRealOtp(mobile, code){
+  const res = await fetch(`${OTP_API_BASE}/api/otp/verify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile, code }),
+  });
+  const data = await res.json().catch(()=>({}));
+  return res.ok && data.valid === true;
+}
+
+/* ============================================================
+   Shared storage
+   ============================================================ */
+async function loadReports(){
+  try{
+    const res = await window.storage.get('civicworks-reports', true);
+    if(!res || !res.value) return [];
+    return JSON.parse(res.value).map(r => ({ ...r, createdAt: new Date(r.createdAt) }));
+  }catch(e){ return []; }
+}
+async function saveReports(list){
+  try{ await window.storage.set('civicworks-reports', JSON.stringify(list.map(r => ({ ...r, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt }))), true); }
+  catch(e){ console.error('Could not save — changes may not sync to the citizen portal.', e); }
+}
+async function loadOfficialAccounts(){
+  try{
+    const res = await window.storage.get('civicworks-official-accounts', true);
+    return res && res.value ? JSON.parse(res.value) : null;
+  }catch(e){ return null; }
+}
+async function saveOfficialAccounts(list){
+  try{ await window.storage.set('civicworks-official-accounts', JSON.stringify(list), true); }
+  catch(e){ console.error('Could not save official accounts.', e); }
+}
+
+function seedReports(){
+  const cats = Object.keys(CATEGORIES);
+  const seeds = [[0,22,'Reported'],[1,20,'Reported'],[2,19,'Acknowledged'],[3,17,'Acknowledged'],
+    [0,15,'In Progress'],[1,14,'In Progress'],[2,12,'In Progress'],[3,10,'Resolved'],
+    [0,8,'Resolved'],[1,6,'Resolved'],[2,4,'Resolved'],[3,2,'Reported']];
+  const LOCATIONS = ['Brodipet, Guntur','Arundelpet, Guntur','Lakshmipuram, Guntur','Kothapet, Guntur',
+    'Pattabhipuram, Guntur','Nallapadu Road, Guntur','Amaravati Road, Guntur','Naaz Centre, Guntur'];
+  return seeds.map(([catIdx,dAgo,status],i)=>({
+    id:i+1, ticket:ticketNo(i+1), category:cats[catIdx],
+    description:'Reported by a resident during routine ward inspection.',
+    location:LOCATIONS[(i*3)%LOCATIONS.length], coords:null, status,
+    severity:['Low','Medium','High'][i%3], photo:null, createdAt: daysAgo(dAgo).toISOString(),
+    reporterName:'Seed Data', reporterId:'seed',
+  }));
+}
+
+let reports = [];
+let officialAccounts = [];
+let charts = {};
+let session = null; // { role:'dept', category } | { role:'super' }
+let activeDeptFilter = 'all';
+
+/* ============================================================
+   Auth state machine
+   ============================================================ */
+let authMode = 'login';
+let selectedSignupDeptKey = null;
+let pendingOtp = null;
+let pendingLoginAccount = null;
+let pendingSignupData = null;
+let forgotAccount = null;
+let otpPurpose = null;
+
+function showStep(stepId){
+  ['credentials-step','otp-step','forgot-lookup-step','forgot-reset-step'].forEach(id=>{
+    document.getElementById(id).style.display = id===stepId ? 'block' : 'none';
+  });
+  document.getElementById('mode-toggle').style.display = stepId==='credentials-step' ? 'flex' : 'none';
+}
+
+function setAuthMode(mode){
+  authMode = mode;
+  document.getElementById('toggle-login').classList.toggle('active', mode==='login');
+  document.getElementById('toggle-signup').classList.toggle('active', mode==='signup');
+  document.getElementById('signup-dept-field').style.display = mode==='signup' ? 'block' : 'none';
+  document.getElementById('signup-mobile-field').style.display = mode==='signup' ? 'block' : 'none';
+  document.getElementById('forgot-row').style.display = mode==='login' ? 'flex' : 'none';
+  document.getElementById('login-hint').style.display = mode==='login' ? 'block' : 'none';
+  document.getElementById('cred-submit').textContent = mode==='login' ? 'Log In' : 'Create Login';
+  document.getElementById('cred-error').style.display = 'none';
+  selectedSignupDeptKey = null;
+  document.querySelectorAll('.dept-btn').forEach(b => b.classList.remove('selected'));
+  showStep('credentials-step');
+}
+
+function showErr(id, msg){ const el=document.getElementById(id); el.textContent=msg; el.style.display='block'; }
+function hideErr(id){ document.getElementById(id).style.display='none'; }
+
+function buildDeptGrid(){
+  document.getElementById('dept-grid').innerHTML = Object.entries(CATEGORIES).map(([key,c])=>`
+    <button type="button" class="dept-btn" id="signup-dept-${key}" onclick="selectSignupDept('${key}')">
+      <span class="dept-icon" style="background:${c.color}">${svgIcon(key,14)}</span>
+      <span class="dept-name">${c.dept}</span></button>`).join('');
+}
+function selectSignupDept(key){
+  selectedSignupDeptKey = key;
+  document.querySelectorAll('.dept-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById(`signup-dept-${key}`).classList.add('selected');
+}
+function selectSuperAdmin(){
+  selectedSignupDeptKey = 'super';
+  document.querySelectorAll('.dept-btn').forEach(b => b.classList.remove('selected'));
+}
+
+async function handleAuthSubmit(){
+  hideErr('cred-error');
+  const username = document.getElementById('cred-username').value.trim();
+  const password = document.getElementById('cred-password').value;
+
+  if(authMode === 'signup'){
+    const mobile = document.getElementById('cred-mobile').value.trim();
+    if(!selectedSignupDeptKey){ showErr('cred-error','Please select a department or the Commissioner option.'); return; }
+    if(!username || !password || !mobile){ showErr('cred-error','Please fill in all fields.'); return; }
+    if(!/^\d{10}$/.test(mobile)){ showErr('cred-error','Enter a valid 10-digit mobile number.'); return; }
+    if(officialAccounts.find(a => a.username === username)){ showErr('cred-error','This username is already taken.'); return; }
+    pendingSignupData = selectedSignupDeptKey === 'super'
+      ? { username, password, mobile, role:'super', name:'Municipal Commissioner' }
+      : { username, password, mobile, role:'dept', category: selectedSignupDeptKey, name: CATEGORIES[selectedSignupDeptKey].dept };
+    sendOtpFor(mobile, 'signup');
+  } else {
+    const acct = officialAccounts.find(a => a.username === username && a.password === password);
+    if(!acct){ showErr('cred-error','Incorrect username or password.'); return; }
+    pendingLoginAccount = acct;
+    sendOtpFor(acct.mobile, 'login');
+  }
+}
+
+async function sendOtpFor(mobile, purpose){
+  otpPurpose = purpose;
+  hideErr('otp-error');
+  document.getElementById('otp-input').value = '';
+
+  if(OTP_API_BASE){
+    document.getElementById('otp-banner').innerHTML = `Sending OTP to the registered mobile number ending in <strong>${maskMobile(mobile)}</strong>…`;
+    showStep('otp-step');
+    try{
+      await sendRealOtp(mobile);
+      document.getElementById('otp-banner').innerHTML = `An OTP has been sent via SMS to the mobile number ending in <strong>${maskMobile(mobile)}</strong>.`;
+    }catch(err){
+      showErr('otp-error', err.message || 'Could not send OTP. Please try again.');
+    }
+  } else {
+    pendingOtp = String(Math.floor(100000 + Math.random() * 900000));
+    document.getElementById('otp-banner').innerHTML =
+      `An OTP would be sent to the mobile number ending in <strong>${maskMobile(mobile)}</strong>.<br/>
+       <strong>DEMO MODE</strong> — no backend is configured, so no real SMS is sent. Your test OTP is <strong>${pendingOtp}</strong>.`;
+    showStep('otp-step');
+  }
+}
+
+async function verifyOtpStep(){
+  const entered = document.getElementById('otp-input').value.trim();
+  const mobile = otpPurpose === 'signup' ? pendingSignupData.mobile : pendingLoginAccount.mobile;
+
+  let isValid;
+  if(OTP_API_BASE){
+    try{ isValid = await verifyRealOtp(mobile, entered); }
+    catch(e){ showErr('otp-error','Could not verify OTP. Please try again.'); return; }
+  } else {
+    isValid = entered === pendingOtp;
+  }
+  if(!isValid){ showErr('otp-error','Incorrect OTP. Please try again.'); return; }
+
+  if(otpPurpose === 'signup'){
+    officialAccounts.push(pendingSignupData);
+    await saveOfficialAccounts(officialAccounts);
+    session = pendingSignupData.role === 'super' ? { role:'super' } : { role:'dept', category: pendingSignupData.category };
+  } else {
+    session = pendingLoginAccount.role === 'super' ? { role:'super' } : { role:'dept', category: pendingLoginAccount.category };
+  }
+  pendingOtp = null; pendingLoginAccount = null; pendingSignupData = null;
+  enterDashboard();
+}
+function resendOtp(){
+  const mobile = otpPurpose === 'signup' ? pendingSignupData.mobile : pendingLoginAccount.mobile;
+  sendOtpFor(mobile, otpPurpose);
+}
+function cancelOtpStep(){
+  pendingOtp = null; pendingLoginAccount = null; pendingSignupData = null;
+  showStep('credentials-step');
+}
+
+/* ---- Forgot password ---- */
+function startForgotPassword(){
+  hideErr('forgot-error');
+  document.getElementById('forgot-username').value = '';
+  showStep('forgot-lookup-step');
+}
+function sendForgotOtp(){
+  const username = document.getElementById('forgot-username').value.trim();
+  const acct = officialAccounts.find(a => a.username === username);
+  if(!acct){ showErr('forgot-error','No account found with that username.'); return; }
+  forgotAccount = acct;
+  pendingOtp = generateOtp();
+  document.getElementById('reset-otp-banner').innerHTML =
+    `An OTP has been sent to the mobile number ending in <strong>${maskMobile(acct.mobile)}</strong>.<br/>Demo mode — your OTP is <strong>${pendingOtp}</strong>.`;
+  document.getElementById('reset-otp-input').value = '';
+  document.getElementById('reset-new-password').value = '';
+  hideErr('reset-error');
+  document.getElementById('reset-success').style.display = 'none';
+  showStep('forgot-reset-step');
+}
+async function confirmPasswordReset(){
+  hideErr('reset-error');
+  const entered = document.getElementById('reset-otp-input').value.trim();
+  const newPassword = document.getElementById('reset-new-password').value;
+  if(entered !== pendingOtp){ showErr('reset-error','Incorrect OTP. Please try again.'); return; }
+  if(!newPassword || newPassword.length < 4){ showErr('reset-error','Password must be at least 4 characters.'); return; }
+  forgotAccount.password = newPassword;
+  await saveOfficialAccounts(officialAccounts);
+  const successEl = document.getElementById('reset-success');
+  successEl.textContent = 'Password reset successfully. You can now log in.';
+  successEl.style.display = 'block';
+  pendingOtp = null;
+  setTimeout(cancelForgot, 1500);
+}
+function cancelForgot(){
+  forgotAccount = null; pendingOtp = null;
+  setAuthMode('login');
+}
+
+function logout(){
+  session = null;
+  document.getElementById('dashboard-app').style.display = 'none';
+  document.getElementById('login-view').style.display = 'flex';
+  document.getElementById('cred-username').value = '';
+  document.getElementById('cred-password').value = '';
+  setAuthMode('login');
+}
+
+/* ============================================================
+   Dashboard entry
+   ============================================================ */
+function enterDashboard(){
+  document.getElementById('login-view').style.display = 'none';
+  document.getElementById('dashboard-app').style.display = 'block';
+  const chip = document.getElementById('dept-chip');
+  const filterCat = document.getElementById('filter-cat');
+  const deptTabs = document.getElementById('dept-tabs');
+
+  if(session.role === 'super'){
+    chip.textContent = 'Municipal Commissioner';
+    chip.style.background = COLORS.ink;
+    document.getElementById('dash-eyebrow').textContent = 'Ward Overview — Guntur — All Departments';
+    document.getElementById('dash-title').textContent = 'Commissioner Dashboard';
+    document.getElementById('chart1-title').textContent = 'Reports by Category';
+    filterCat.style.display = 'inline-block'; deptTabs.style.display = 'flex';
+    activeDeptFilter = 'all'; buildDeptTabs(); buildFilterOptionsFull();
+  } else {
+    const cat = CATEGORIES[session.category];
+    chip.textContent = cat.dept;
+    chip.style.background = cat.color;
+    document.getElementById('dash-eyebrow').textContent = cat.dept + ' — Guntur';
+    document.getElementById('dash-title').textContent = cat.label + ' Reports';
+    document.getElementById('chart1-title').textContent = 'Severity Breakdown';
+    filterCat.style.display = 'none'; deptTabs.style.display = 'none';
+    buildFilterOptionsStatusOnly();
+  }
+  renderDashboard();
+}
+
+function buildDeptTabs(){
+  const tabs = [{ key:'all', label:'All Departments', color: COLORS.ink }]
+    .concat(Object.entries(CATEGORIES).map(([key,c]) => ({ key, label: c.dept, color: c.color })));
+  document.getElementById('dept-tabs').innerHTML = tabs.map(t => `
+    <button class="dept-tab ${t.key===activeDeptFilter?'active':''}" style="--accent:${t.color}" onclick="setDeptFilter('${t.key}')">${t.label}</button>
+  `).join('');
+}
+function setDeptFilter(key){ activeDeptFilter = key; buildDeptTabs(); document.getElementById('filter-cat').value = key; renderDashboard(); }
+function buildFilterOptionsFull(){
+  const catSel = document.getElementById('filter-cat');
+  catSel.innerHTML = '<option value="all">All categories</option>' + Object.entries(CATEGORIES).map(([k,c]) => `<option value="${k}">${c.label}</option>`).join('');
+  catSel.onchange = () => { activeDeptFilter = catSel.value; buildDeptTabs(); renderDashboard(); };
+  buildFilterOptionsStatusOnly();
+}
+function buildFilterOptionsStatusOnly(){
+  document.getElementById('filter-status').innerHTML = '<option value="all">All statuses</option>' + STATUSES.map(s => `<option value="${s}">${s}</option>`).join('');
+}
+
+function scopedReports(){
+  if(session.role === 'dept') return reports.filter(r => r.category === session.category);
+  if(activeDeptFilter === 'all') return reports;
+  return reports.filter(r => r.category === activeDeptFilter);
+}
+
+function renderDashboard(){ renderStats(); renderCharts(); renderTable(); }
+function renderStats(){
+  const scoped = scopedReports();
+  const total = scoped.length;
+  const resolved = scoped.filter(r=>r.status==='Resolved').length;
+  const open = total - resolved;
+  const high = scoped.filter(r=>r.severity==='High' && r.status!=='Resolved').length;
+  const cards = [
+    { label:'Total Reports', value: total, color: COLORS.ink, icon:'<path d="M9 2h6a2 2 0 0 1 2 2v1H7V4a2 2 0 0 1 2-2Z"/><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M9 12h6M9 16h6M9 8h2"/>' },
+    { label:'Open', value: open, color: COLORS.orange, icon:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>' },
+    { label:'Resolved', value: resolved, color: COLORS.green, icon:'<path d="M20 6 9 17l-5-5"/>' },
+    { label:'High Severity Open', value: high, color: COLORS.teal, icon:'<circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16h.01"/>' },
+  ];
+  document.getElementById('stat-grid').innerHTML = cards.map(c=>`
+    <div class="stat-card"><div class="label-row" style="color:${c.color}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${c.icon}</svg><span class="label">${c.label}</span></div><div class="value">${c.value}</div></div>`).join('');
+}
+function renderCharts(){
+  const scoped = scopedReports();
+  const commonOpts = { plugins:{ legend:{display:false} }, scales:{
+    x:{ grid:{display:false}, ticks:{font:{size:10, family:'IBM Plex Sans'}} },
+    y:{ beginAtZero:true, ticks:{precision:0, font:{size:10}}, grid:{color:COLORS.line} } } };
+
+  let chart1Data;
+  if(session.role === 'super'){
+    chart1Data = Object.entries(CATEGORIES).map(([key,c])=>({
+      name: c.label.replace('Broken ','').replace(' Issue',''),
+      count: scoped.filter(r=>r.category===key).length, color:c.color,
+    }));
+  } else {
+    const sevColors = { Low: COLORS.teal, Medium: COLORS.yellow, High: COLORS.orange };
+    chart1Data = ['Low','Medium','High'].map(s => ({ name:s, count: scoped.filter(r=>r.severity===s).length, color: sevColors[s] }));
+  }
+  const byStatus = STATUSES.map(s=>({ name:s, count: scoped.filter(r=>r.status===s).length, color: STATUS_COLOR[s] }));
+  const trend = [];
+  for(let i=27;i>=0;i-=4){ const d = daysAgo(i); trend.push({ date: d.toLocaleDateString(undefined,{month:'short',day:'numeric'}), count: scoped.filter(r=>r.createdAt<=d).length }); }
+
+  if(charts.category) charts.category.destroy();
+  charts.category = new Chart(document.getElementById('chart-category'), { type:'bar', data:{ labels: chart1Data.map(c=>c.name), datasets:[{ data: chart1Data.map(c=>c.count), backgroundColor: chart1Data.map(c=>c.color), borderRadius:4 }] }, options: commonOpts });
+  if(charts.status) charts.status.destroy();
+  charts.status = new Chart(document.getElementById('chart-status'), { type:'doughnut', data:{ labels: byStatus.map(s=>s.name), datasets:[{ data: byStatus.map(s=>s.count), backgroundColor: byStatus.map(s=>s.color) }] }, options:{ plugins:{ legend:{ position:'bottom', labels:{ font:{size:10, family:'IBM Plex Sans'}, boxWidth:10 } } }, cutout:'55%' } });
+  if(charts.trend) charts.trend.destroy();
+  charts.trend = new Chart(document.getElementById('chart-trend'), { type:'line', data:{ labels: trend.map(t=>t.date), datasets:[{ data: trend.map(t=>t.count), borderColor: COLORS.orange, backgroundColor:'transparent', tension:.35, pointRadius:0, borderWidth:2.5 }] }, options: commonOpts });
+}
+function renderTable(){
+  const statusFilter = document.getElementById('filter-status').value;
+  const filtered = scopedReports().filter(r => statusFilter==='all' || r.status===statusFilter).slice().sort((a,b)=> b.createdAt - a.createdAt);
+  const body = document.getElementById('table-body');
+  if(filtered.length===0){ body.innerHTML = `<div class="empty-row">No reports match these filters.</div>`; return; }
+  body.innerHTML = filtered.map(r=>{
+    const cat = CATEGORIES[r.category];
+    return `<div class="table-row" onclick="openDocket(${r.id})">
+      <span class="mono" style="font-size:11px;">${r.ticket.split('-')[2]}</span>
+      <span class="loc-cell">${r.photo ? `<img src="${r.photo}" alt=""/>` : ''}${r.location}</span>
+      <span class="cat-cell"><span class="stamp" style="background:${cat.color}">${svgIcon(r.category,13)}</span><span>${cat.label}</span></span>
+      <span>${r.severity}</span>
+      <span onclick="event.stopPropagation()">
+        <select class="filter" style="padding:4px 6px; font-size:11px;" onchange="updateStatus(${r.id}, this.value)">
+          ${STATUSES.map(s=>`<option value="${s}" ${s===r.status?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </span>
+    </div>`;
+  }).join('');
+}
+async function updateStatus(id, status){
+  const r = reports.find(x=>x.id===id);
+  if(r){ r.status = status; await saveReports(reports); renderDashboard(); }
+}
+
+/* ============================================================
+   Docket modal
+   ============================================================ */
+let currentDocketId = null;
+function openDocket(id){
+  const r = reports.find(x=>x.id===id);
+  if(!r) return;
+  currentDocketId = id;
+  const cat = CATEGORIES[r.category];
+  document.getElementById('docket-ticket').textContent = r.ticket;
+  document.getElementById('docket-stamp').style.background = cat.color;
+  document.getElementById('docket-stamp').innerHTML = svgIcon(r.category,14);
+  document.getElementById('docket-catname').textContent = cat.label + ' · ' + cat.dept;
+  document.getElementById('docket-loc').textContent = r.location;
+  const coordEl = document.getElementById('docket-coords');
+  if(r.coords){ coordEl.style.display='block'; coordEl.textContent = `${r.coords.lat.toFixed(5)}, ${r.coords.lng.toFixed(5)}`; }
+  else coordEl.style.display='none';
+  document.getElementById('docket-desc').textContent = r.description || 'No additional details provided.';
+  document.getElementById('docket-reporter').textContent = r.reporterName ? `Reported by ${r.reporterName}` : '';
+  const statusSel = document.getElementById('docket-status-select');
+  statusSel.innerHTML = STATUSES.map(s => `<option value="${s}" ${s===r.status?'selected':''}>${s}</option>`).join('');
+  document.getElementById('docket-date').textContent = r.createdAt.toLocaleDateString();
+  document.getElementById('docket-label').style.color = cat.color;
+  document.getElementById('overlay').classList.add('open');
+}
+async function updateDocketStatus(status){
+  const r = reports.find(x=>x.id===currentDocketId);
+  if(r){ r.status = status; await saveReports(reports); renderDashboard(); }
+}
+function closeDocket(){ document.getElementById('overlay').classList.remove('open'); }
+
+/* ============================================================
+   Init
+   ============================================================ */
+(async function init(){
+  buildDeptGrid();
+  reports = await loadReports();
+  if(reports.length === 0){
+    reports = seedReports().map(r => ({ ...r, createdAt: new Date(r.createdAt) }));
+    await saveReports(reports);
+  }
+  const loaded = await loadOfficialAccounts();
+  if(loaded){
+    officialAccounts = loaded;
+  } else {
+    officialAccounts = DEFAULT_OFFICIAL_ACCOUNTS;
+    await saveOfficialAccounts(officialAccounts);
+  }
+})();
+</script>
+<footer class="gov-footer">
+  <div class="gov-footer-inner">
+    <div>© 2026 CivicWorks — Guntur Municipal Corporation Civic Technology Initiative. All Rights Reserved.</div>
+    <div class="gov-footer-links"><a href="#">Privacy Policy</a>·<a href="#">Terms of Use</a>·<a href="#">Accessibility Statement</a>·<a href="#">Sitemap</a></div>
+    <div class="gov-footer-disclaimer">This is a conceptual prototype built for demonstration purposes and is not an official government website.</div>
+  </div>
+</footer>
+
+<script>
+let fontStep = 0;
+function adjustFontSize(dir){
+  fontStep = dir === 0 ? 0 : Math.max(-2, Math.min(2, fontStep + dir));
+  document.documentElement.style.fontSize = (16 + fontStep * 1.5) + 'px';
+}
+</script>
+
+</body>
+</html>

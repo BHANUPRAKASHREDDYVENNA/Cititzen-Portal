@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CivicWorks — Citizen Portal</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap');
+  :root{
+    --ink:#2B2B2A; --paper:#F5F1E8; --paper-dim:#EDE7D8; --line:#D8D0BF;
+    --orange:#E1592C; --yellow:#F2B33D; --teal:#2C7A7B; --green:#4A7C3F;
+    --muted:#5b5850; --muted2:#8a8574;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; color:var(--ink); font-family:'IBM Plex Sans',sans-serif; min-height:100vh; }
+  body{
+    background-color:var(--paper);
+    background-image:
+      radial-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(180deg, var(--paper-dim) 0%, var(--paper) 220px);
+    background-size: 22px 22px, 100% 100%;
+    background-position: 0 0, 0 0;
+  }
+  .mono{ font-family:'IBM Plex Mono',monospace; }
+  .spin{ animation:spin 1s linear infinite; } @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  /* ---- Government masthead ---- */
+  .gov-strip{ height:14px; background:linear-gradient(180deg, #FF9933 0 34%, #FFFFFF 34% 67%, #128807 67% 100%); }
+  .gov-topbar{ background:#1a2233; color:#e8e6df; font-size:11.5px; }
+  .gov-topbar-inner{ max-width:1040px; margin:0 auto; padding:5px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .gov-topbar a{ color:#e8e6df; text-decoration:underline; }
+  .gov-topbar-links{ display:flex; align-items:center; gap:10px; }
+  .a-btn{ background:none; border:1px solid #55607a; color:#e8e6df; border-radius:3px; font-size:10px; padding:1px 6px; cursor:pointer; }
+  .gov-masthead{ background:white; border-bottom:3px solid var(--ink); }
+  .gov-masthead-inner{ max-width:1040px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:14px; }
+  .gov-seal{ color:var(--orange); flex-shrink:0; }
+  .gov-masthead-title{ font-family:'Oswald',sans-serif; font-weight:700; font-size:20px; text-transform:uppercase; letter-spacing:.02em; }
+  .gov-masthead-sub{ font-size:12px; color:var(--muted2); margin-top:2px; }
+
+  /* ---- Footer ---- */
+  .gov-footer{ background:#1a2233; color:#cfcabd; padding:22px 20px 26px; margin-top:20px; }
+  .gov-footer-inner{ max-width:1040px; margin:0 auto; text-align:center; font-size:12px; line-height:1.8; }
+  .gov-footer-links a{ color:#cfcabd; text-decoration:underline; margin:0 4px; }
+  .gov-footer-disclaimer{ margin-top:8px; font-size:11px; color:#8b93a8; }
+
+  header{ display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:2px solid var(--ink); background:var(--paper-dim); position:sticky; top:0; z-index:10; }
+  .brand{ font-family:'Oswald',sans-serif; font-weight:700; font-size:17px; letter-spacing:.02em; }
+  .brand span{ color:var(--orange); }
+  .user-chip{ display:flex; align-items:center; gap:10px; font-size:13px; }
+  .logout-btn{ background:none; border:1.5px solid var(--line); border-radius:6px; padding:6px 12px; font-size:12px; font-weight:600; cursor:pointer; color:var(--ink); }
+  .tabs{ display:flex; gap:6px; }
+  .tab-btn{ display:flex; align-items:center; gap:6px; padding:8px 14px; border-radius:6px; border:none; cursor:pointer; background:transparent; color:var(--ink); font-weight:600; font-size:13px; }
+  .tab-btn.active{ background:var(--ink); color:var(--paper); }
+
+  main{ padding:28px 20px 60px; max-width:520px; margin:0 auto; }
+  .eyebrow{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:13px; letter-spacing:.1em; color:var(--muted2); margin-bottom:6px; }
+  h2.title{ font-family:'Oswald',sans-serif; font-size:26px; margin:0 0 20px; text-transform:uppercase; }
+
+  /* ---- Auth screen ---- */
+  #auth-view{ display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+  .auth-card{ width:100%; max-width:380px; background:white; border:2px solid var(--ink); border-radius:10px; padding:28px; box-shadow:0 18px 40px rgba(43,43,42,0.18); }
+  .auth-logo{ font-family:'Oswald',sans-serif; font-weight:700; font-size:22px; text-align:center; margin-bottom:4px; }
+  .auth-logo span{ color:var(--orange); }
+  .auth-sub{ text-align:center; font-size:12px; color:var(--muted2); margin-bottom:20px; }
+  .auth-toggle{ display:flex; border:1.5px solid var(--line); border-radius:6px; overflow:hidden; margin-bottom:20px; }
+  .auth-toggle button{ flex:1; padding:9px 0; border:none; background:white; font-size:13px; font-weight:600; cursor:pointer; color:var(--ink); }
+  .auth-toggle button.active{ background:var(--ink); color:var(--paper); }
+  .auth-error{ font-size:12px; color:var(--orange); margin-bottom:10px; display:none; }
+  .auth-success{ font-size:12px; color:var(--green); margin-bottom:10px; display:none; }
+  .guest-link{ display:block; text-align:center; margin-top:14px; font-size:12px; color:var(--teal); cursor:pointer; text-decoration:underline; background:none; border:none; width:100%; }
+  .link-btn{ background:none; border:none; color:var(--teal); font-size:12px; cursor:pointer; text-decoration:underline; padding:0; }
+  .forgot-row{ display:flex; justify-content:flex-end; margin-top:-8px; margin-bottom:14px; }
+  .otp-banner{ background:var(--paper-dim); border:1.5px dashed var(--muted2); border-radius:6px; padding:10px 12px; font-size:12px; color:var(--muted); margin-bottom:14px; }
+  .otp-banner strong{ font-family:'IBM Plex Mono',monospace; color:var(--ink); font-size:14px; }
+  .otp-input{ letter-spacing:.5em; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:18px; }
+  .back-row{ text-align:center; margin-top:10px; }
+
+  label.field-label{ display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px; }
+  .input{ width:100%; padding:10px 12px; border-radius:6px; border:1.5px solid var(--line); font-size:14px; background:white; color:var(--ink); margin-bottom:14px; }
+  .input:focus, select:focus, button:focus-visible{ outline:2px solid var(--orange); outline-offset:1px; }
+  .submit-btn{ width:100%; padding:12px 0; border-radius:6px; border:none; background:var(--orange); color:white; font-family:'Oswald',sans-serif; font-size:15px; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+  .submit-btn:disabled{ background:var(--line); cursor:not-allowed; }
+
+  /* ---- Report form ---- */
+  .cat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+  .cat-btn{ display:flex; align-items:center; gap:8px; padding:12px 10px; border-radius:6px; border:2px solid var(--line); background:white; color:var(--ink); cursor:pointer; font-weight:600; font-size:13px; }
+  .cat-btn svg{ width:17px; height:17px; flex-shrink:0; }
+  .cat-btn.active{ color:white; border-color:var(--accent); background:var(--accent); }
+  .loc-row{ display:flex; gap:8px; margin-bottom:6px; }
+  .loc-wrap{ position:relative; flex:1; }
+  .loc-wrap svg.pin{ position:absolute; left:12px; top:13px; color:var(--muted2); width:15px; height:15px; }
+  .loc-wrap input{ padding-left:34px; margin-bottom:0; }
+  .gps-btn{ display:flex; align-items:center; gap:6px; padding:0 14px; border-radius:6px; border:1.5px solid var(--ink); background:var(--ink); color:var(--paper); cursor:pointer; font-size:12px; font-weight:600; white-space:nowrap; }
+  .gps-btn svg{ width:14px; height:14px; }
+  .coord-note{ font-size:11px; color:var(--teal); font-family:'IBM Plex Mono',monospace; margin-bottom:10px; }
+  .locate-error{ font-size:11px; color:var(--orange); margin-bottom:10px; }
+  .spacer-sm{ margin-bottom:10px; }
+  .photo-btn-row{ display:flex; gap:8px; margin-bottom:10px; }
+  .photo-btn-row .gps-btn{ flex:1; justify-content:center; padding:10px 0; }
+  .upload-btn{ flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:10px 0; border-radius:6px; border:1.5px solid var(--line); background:white; color:var(--ink); cursor:pointer; font-size:13px; font-weight:600; }
+  .photo-drop{ display:flex; align-items:center; justify-content:center; gap:8px; border:1.5px dashed var(--line); border-radius:6px; padding:20px 10px; color:var(--muted); overflow:hidden; margin-bottom:16px; }
+  .photo-drop img{ width:100%; max-height:160px; object-fit:cover; display:block; }
+  .photo-drop svg{ width:17px; height:17px; }
+  .sev-row{ display:flex; gap:8px; margin-bottom:16px; }
+  .sev-btn{ flex:1; padding:8px 0; border-radius:6px; cursor:pointer; font-size:13px; font-weight:600; border:1.5px solid var(--line); background:white; color:var(--ink); }
+  .sev-btn.active{ border-color:var(--ink); background:var(--ink); color:var(--paper); }
+  textarea.input{ resize:vertical; }
+
+  /* ---- My reports ---- */
+  .report-card{ border:1.5px solid var(--line); border-radius:8px; padding:12px 14px; background:white; margin-bottom:10px; display:flex; gap:12px; align-items:center; cursor:pointer; }
+  .report-card img{ width:48px; height:48px; border-radius:6px; object-fit:cover; flex-shrink:0; }
+  .report-card .info{ flex:1; min-width:0; }
+  .report-card .ticket{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--muted2); }
+  .report-card .loc{ font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .stamp{ display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; color:white; flex-shrink:0; }
+  .stamp svg{ width:14px; height:14px; }
+  .status-pill{ font-family:'IBM Plex Mono',monospace; font-size:10px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:white; padding:3px 8px; border-radius:3px; white-space:nowrap; }
+  .empty-note{ text-align:center; color:var(--muted2); font-size:13px; padding:30px 0; }
+
+  .overlay{ position:fixed; inset:0; background:rgba(43,43,42,.55); display:none; align-items:center; justify-content:center; z-index:50; padding:20px; }
+  .overlay.open{ display:flex; }
+  .docket{ background:var(--paper); width:340px; max-width:100%; border:2px solid var(--ink); position:relative; }
+  .docket-close{ position:absolute; top:10px; right:10px; background:none; border:none; cursor:pointer; color:var(--ink); }
+  .docket-close svg{ width:18px; height:18px; }
+  .docket-body{ padding:22px 22px 14px; }
+  .docket-label{ font-family:'Oswald',sans-serif; text-transform:uppercase; font-size:12px; letter-spacing:.12em; font-weight:600; }
+  .docket-ticket{ font-family:'IBM Plex Mono',monospace; font-size:28px; font-weight:700; margin-top:4px; }
+  .docket-cat-row{ display:flex; align-items:center; gap:8px; margin-top:12px; font-weight:600; }
+  .docket-detail{ margin-top:14px; font-size:13px; line-height:1.6; }
+  .docket-detail svg{ width:13px; height:13px; vertical-align:-2px; margin-right:5px; }
+  .docket-coords{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--teal); }
+  .docket-desc{ margin-top:4px; color:var(--muted); }
+  .perforation{ border-top:2px dashed var(--ink); position:relative; }
+  .perforation::before, .perforation::after{ content:''; position:absolute; top:-11px; width:20px; height:20px; border-radius:50%; background:white; border:2px solid var(--ink); }
+  .perforation::before{ left:-11px; } .perforation::after{ right:-11px; }
+  .docket-footer{ padding:14px 22px 20px; display:flex; justify-content:space-between; align-items:center; font-family:'IBM Plex Mono',monospace; font-size:11px; }
+</style>
+</head>
+<body>
+
+<div class="gov-strip"></div>
+<div class="gov-topbar">
+  <div class="gov-topbar-inner">
+    <span>Guntur Municipal Corporation &nbsp;|&nbsp; Public e-Governance Service</span>
+    <div class="gov-topbar-links">
+      <button class="a-btn" onclick="adjustFontSize(-1)">A-</button>
+      <button class="a-btn" onclick="adjustFontSize(0)">A</button>
+      <button class="a-btn" onclick="adjustFontSize(1)">A+</button>
+      <a href="#main-content">Skip to Main Content</a>
+    </div>
+  </div>
+</div>
+<div class="gov-masthead">
+  <div class="gov-masthead-inner">
+    <span class="gov-seal">
+      <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="24" cy="24" r="21"/>
+        <circle cx="24" cy="24" r="14"/>
+        <path d="M24 3v42M3 24h42M9.3 9.3l29.4 29.4M38.7 9.3 9.3 38.7"/>
+        <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+      </svg>
+    </span>
+    <div>
+      <div class="gov-masthead-title">CivicWorks</div>
+      <div class="gov-masthead-sub">Public Infrastructure Grievance Redressal Portal — Citizen Services</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== AUTH VIEW ===================== -->
+<div id="auth-view">
+  <div class="auth-card">
+    <div class="auth-logo">CIVIC<span>WORKS</span></div>
+    <div class="auth-sub">Citizen Reporting Portal</div>
+
+    <!-- Mode toggle: Log In / Create Login -->
+    <div class="auth-toggle" id="mode-toggle">
+      <button id="toggle-login" class="active" onclick="setAuthMode('login')">Log In</button>
+      <button id="toggle-signup" onclick="setAuthMode('signup')">Create Login</button>
+    </div>
+
+    <!-- STEP: credentials (login or signup) -->
+    <div id="credentials-step">
+      <div class="auth-error" id="auth-error"></div>
+
+      <div id="signup-name-field" style="display:none;">
+        <label class="field-label">Full name</label>
+        <input class="input" id="auth-name" placeholder="e.g. Bhanu Prakash Reddy" />
+      </div>
+      <label class="field-label">Username</label>
+      <input class="input" id="auth-username" placeholder="Choose a username" />
+      <label class="field-label">Registered mobile number</label>
+      <input class="input" id="auth-mobile" placeholder="10-digit mobile number" maxlength="10" />
+      <label class="field-label">Password</label>
+      <input class="input" id="auth-password" type="password" placeholder="••••••••" />
+      <div class="forgot-row" id="forgot-row">
+        <button class="link-btn" onclick="startForgotPassword()">Forgot password?</button>
+      </div>
+      <button class="submit-btn" id="auth-submit" onclick="handleAuthSubmit()">Log In</button>
+      <button class="guest-link" onclick="continueAsGuest()">Continue as Guest (demo)</button>
+    </div>
+
+    <!-- STEP: OTP verification -->
+    <div id="otp-step" style="display:none;">
+      <div class="auth-error" id="otp-error"></div>
+      <div class="otp-banner" id="otp-banner"></div>
+      <label class="field-label">Enter 6-digit OTP</label>
+      <input class="input otp-input" id="otp-input" maxlength="6" placeholder="••••••" />
+      <button class="submit-btn" id="otp-submit" onclick="verifyOtpStep()">Verify &amp; Continue</button>
+      <div class="back-row">
+        <button class="link-btn" onclick="resendOtp()">Resend OTP</button>
+        &nbsp;·&nbsp;
+        <button class="link-btn" onclick="cancelOtpStep()">Use different details</button>
+      </div>
+    </div>
+
+    <!-- STEP: forgot password — enter username -->
+    <div id="forgot-lookup-step" style="display:none;">
+      <div class="auth-error" id="forgot-error"></div>
+      <label class="field-label">Username</label>
+      <input class="input" id="forgot-username" placeholder="Your username" />
+      <button class="submit-btn" onclick="sendForgotOtp()">Send Reset OTP</button>
+      <div class="back-row"><button class="link-btn" onclick="cancelForgot()">Back to Log In</button></div>
+    </div>
+
+    <!-- STEP: forgot password — OTP + new password -->
+    <div id="forgot-reset-step" style="display:none;">
+      <div class="auth-error" id="reset-error"></div>
+      <div class="auth-success" id="reset-success"></div>
+      <div class="otp-banner" id="reset-otp-banner"></div>
+      <label class="field-label">Enter 6-digit OTP</label>
+      <input class="input otp-input" id="reset-otp-input" maxlength="6" placeholder="••••••" />
+      <label class="field-label">New password</label>
+      <input class="input" id="reset-new-password" type="password" placeholder="••••••••" />
+      <button class="submit-btn" onclick="confirmPasswordReset()">Reset Password</button>
+      <div class="back-row"><button class="link-btn" onclick="cancelForgot()">Back to Log In</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== APP VIEW ===================== -->
+<div id="app-view" style="display:none;">
+  <header>
+    <div class="brand">CIVIC<span>WORKS</span></div>
+    <div class="user-chip">
+      <span id="user-name-chip"></span>
+      <button class="logout-btn" onclick="logout()">Log Out</button>
+    </div>
+  </header>
+  <header style="border-top:1px solid var(--line); padding-top:0; padding-bottom:0;">
+    <div class="tabs" style="padding:8px 0;">
+      <button class="tab-btn active" id="tab-report" onclick="switchTab('report')">Report an Issue</button>
+      <button class="tab-btn" id="tab-myreports" onclick="switchTab('myreports')">My Reports</button>
+    </div>
+    <div></div>
+  </header>
+
+  <main>
+    <!-- REPORT TAB -->
+    <section id="report-view">
+      <div class="eyebrow">New Report</div>
+      <h2 class="title">What needs fixing?</h2>
+      <div class="cat-grid" id="cat-grid"></div>
+
+      <label class="field-label">Location / landmark</label>
+      <div class="loc-row">
+        <div class="loc-wrap">
+          <svg class="pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          <input class="input" id="loc-input" placeholder="e.g. Near Brodipet 4th Line signal" oninput="onLocationTyped()" />
+        </div>
+        <button class="gps-btn" id="gps-btn" onclick="useGPS()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          <span id="gps-label">Use GPS</span>
+        </button>
+      </div>
+      <div id="coord-note" class="coord-note" style="display:none;"></div>
+      <div id="locate-error" class="locate-error" style="display:none;"></div>
+      <div class="spacer-sm"></div>
+
+      <label class="field-label">Photo</label>
+      <div class="photo-btn-row">
+        <button type="button" class="gps-btn" onclick="openCamera()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+          Take Photo
+        </button>
+        <input type="file" accept="image/*" id="photo-input" style="display:none;" onchange="onPhoto(event)" />
+        <label for="photo-input" class="upload-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+          Upload
+        </label>
+      </div>
+      <div class="photo-drop" id="photo-drop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span style="font-size:13px;">No photo added yet</span>
+      </div>
+
+      <label class="field-label">Severity</label>
+      <div class="sev-row" id="sev-row"></div>
+
+      <label class="field-label">Description (optional)</label>
+      <textarea class="input" id="desc-input" rows="3" placeholder="Anything authorities should know?"></textarea>
+
+      <button class="submit-btn" id="submit-btn" onclick="submitReport()" disabled>Submit Report</button>
+    </section>
+
+    <!-- MY REPORTS TAB -->
+    <section id="myreports-view" style="display:none;">
+      <div class="eyebrow">Your Activity</div>
+      <h2 class="title">My Reports</h2>
+      <div id="my-reports-list"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ===================== DOCKET MODAL ===================== -->
+<div class="overlay" id="overlay" onclick="if(event.target===this) closeDocket()">
+  <div class="docket">
+    <button class="docket-close" onclick="closeDocket()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="docket-body">
+      <div class="docket-label" id="docket-label">Work Order Docket</div>
+      <div class="docket-ticket" id="docket-ticket"></div>
+      <div class="docket-cat-row">
+        <span class="stamp" id="docket-stamp"></span>
+        <span id="docket-catname"></span>
+      </div>
+      <div class="docket-detail">
+        <div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="docket-loc"></span>
+        </div>
+        <div class="docket-coords" id="docket-coords" style="display:none;"></div>
+        <div class="docket-desc" id="docket-desc"></div>
+      </div>
+    </div>
+    <div class="perforation"></div>
+    <div class="docket-footer">
+      <span>STATUS: <strong id="docket-status"></strong></span>
+      <span id="docket-date"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== CAMERA MODAL ===================== -->
+<div class="overlay" id="camera-overlay" onclick="if(event.target===this) closeCamera()">
+  <div class="docket" style="width:380px;">
+    <button class="docket-close" onclick="closeCamera()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div style="padding:20px;">
+      <div class="docket-label" style="color:var(--orange);">Camera</div>
+      <video id="camera-video" autoplay playsinline muted style="width:100%; border-radius:6px; margin-top:10px; background:#000; display:block;"></video>
+      <div id="camera-error" class="locate-error" style="display:none; margin-top:8px;"></div>
+      <button class="submit-btn" style="margin-top:14px;" onclick="capturePhoto()">Capture</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Config
+   ============================================================ */
+const COLORS = { ink:'#2B2B2A', orange:'#E1592C', yellow:'#F2B33D', teal:'#2C7A7B', green:'#4A7C3F' };
+const ICONS = {
+  pothole: '<path d="M3 21h18M6 21V9l6-5 6 5v12M9 21v-6h6v6"/>',
+  streetlight: '<path d="M12 2a5 5 0 0 1 5 5c0 3-2 4-2 7h-6c0-3-2-4-2-7a5 5 0 0 1 5-5Z"/><path d="M12 14v7M9 21h6"/>',
+  water: '<path d="M12 2s7 7.5 7 12.5A7 7 0 0 1 5 14.5C5 9.5 12 2 12 2Z"/>',
+  garbage: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m-9 0 1 14a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-14"/>'
+};
+const CATEGORIES = {
+  pothole:     { label:'Pothole',            color:COLORS.orange, dept:'Roads & Infrastructure Dept.' },
+  streetlight: { label:'Broken Streetlight', color:COLORS.yellow, dept:'Electricity Dept.' },
+  water:       { label:'Water Leak',         color:COLORS.teal,   dept:'Water Works Dept.' },
+  garbage:     { label:'Garbage Issue',      color:COLORS.green,  dept:'Sanitation Dept.' },
+};
+const STATUSES = ['Reported','Acknowledged','In Progress','Resolved'];
+const STATUS_COLOR = { Reported:COLORS.orange, Acknowledged:COLORS.yellow, 'In Progress':COLORS.teal, Resolved:COLORS.green };
+
+function svgIcon(cat, size=14){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" width="${size}" height="${size}">${ICONS[cat]}</svg>`; }
+function ticketNo(seq){ return `GNT-2026-${String(seq).padStart(5,'0')}`; }
+function maskMobile(m){ return m && m.length >= 4 ? 'XXXXXX' + m.slice(-4) : m; }
+
+/* ============================================================
+   Real OTP backend — set this after deploying civicworks-backend
+   (see the README there for step-by-step deployment instructions).
+   Example: 'https://civicworks-otp-backend.onrender.com'
+   Left blank, the app falls back to an on-screen DEMO OTP so you can
+   still test the full flow before the backend is deployed.
+   ============================================================ */
+const OTP_API_BASE = ''; // <- paste your deployed backend URL here
+
+async function sendRealOtp(mobile){
+  const res = await fetch(`${OTP_API_BASE}/api/otp/send`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile }),
+  });
+  if(!res.ok){ const err = await res.json().catch(()=>({})); throw new Error(err.error || 'Could not send OTP.'); }
+  return res.json();
+}
+async function verifyRealOtp(mobile, code){
+  const res = await fetch(`${OTP_API_BASE}/api/otp/verify`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile, code }),
+  });
+  const data = await res.json().catch(()=>({}));
+  return res.ok && data.valid === true;
+}
+
+/* ============================================================
+   Shared storage (syncs with the Government Officials portal)
+   ============================================================ */
+async function loadReports(){
+  try{
+    const res = await window.storage.get('civicworks-reports', true);
+    if(!res || !res.value) return [];
+    return JSON.parse(res.value).map(r => ({ ...r, createdAt: new Date(r.createdAt) }));
+  }catch(e){ return []; }
+}
+async function saveReports(list){
+  try{ await window.storage.set('civicworks-reports', JSON.stringify(list.map(r => ({ ...r, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt }))), true); }
+  catch(e){ console.error('Could not save report — it will only persist locally this session.', e); }
+}
+async function loadUsers(){
+  try{ const res = await window.storage.get('civicworks-users', true); return res && res.value ? JSON.parse(res.value) : []; }
+  catch(e){ return []; }
+}
+async function saveUsers(list){
+  try{ await window.storage.set('civicworks-users', JSON.stringify(list), true); }
+  catch(e){ console.error('Could not save user list.', e); }
+}
+
+let reports = [];
+let users = [];
+let currentUser = null;
+let seq = 0;
+
+/* ============================================================
+   Auth state machine
+   ============================================================ */
+let authMode = 'login';       // 'login' | 'signup'
+let pendingOtp = null;        // otp currently "sent"
+let pendingLoginUser = null;  // user object awaiting OTP confirmation on login
+let pendingSignupData = null; // signup form data awaiting OTP confirmation
+let forgotUser = null;        // user object undergoing password reset
+
+function showStep(stepId){
+  ['credentials-step','otp-step','forgot-lookup-step','forgot-reset-step'].forEach(id=>{
+    document.getElementById(id).style.display = id===stepId ? 'block' : 'none';
+  });
+  document.getElementById('mode-toggle').style.display = stepId==='credentials-step' ? 'flex' : 'none';
+}
+
+function setAuthMode(mode){
+  authMode = mode;
+  document.getElementById('toggle-login').classList.toggle('active', mode==='login');
+  document.getElementById('toggle-signup').classList.toggle('active', mode==='signup');
+  document.getElementById('signup-name-field').style.display = mode==='signup' ? 'block' : 'none';
+  document.getElementById('forgot-row').style.display = mode==='login' ? 'flex' : 'none';
+  document.getElementById('auth-submit').textContent = mode==='login' ? 'Log In' : 'Create Login';
+  document.getElementById('auth-error').style.display = 'none';
+  showStep('credentials-step');
+}
+
+function showError(elId, msg){ const el=document.getElementById(elId); el.textContent=msg; el.style.display='block'; }
+function hideError(elId){ document.getElementById(elId).style.display='none'; }
+
+async function handleAuthSubmit(){
+  hideError('auth-error');
+  const username = document.getElementById('auth-username').value.trim();
+  const mobile = document.getElementById('auth-mobile').value.trim();
+  const password = document.getElementById('auth-password').value;
+
+  if(authMode === 'signup'){
+    const name = document.getElementById('auth-name').value.trim();
+    if(!name || !username || !mobile || !password){ showError('auth-error','Please fill in all fields.'); return; }
+    if(!/^\d{10}$/.test(mobile)){ showError('auth-error','Enter a valid 10-digit mobile number.'); return; }
+    if(users.find(u => u.username === username)){ showError('auth-error','This username is already taken.'); return; }
+    pendingSignupData = { id:'u'+Date.now(), name, username, mobile, password };
+    sendOtpFor(mobile, 'signup');
+  } else {
+    if(!username || !password){ showError('auth-error','Please enter your username and password.'); return; }
+    const user = users.find(u => u.username === username && u.password === password);
+    if(!user){ showError('auth-error','Incorrect username or password.'); return; }
+    pendingLoginUser = user;
+    sendOtpFor(user.mobile, 'login');
+  }
+}
+
+async function sendOtpFor(mobile, purpose){
+  otpPurpose = purpose;
+  hideError('otp-error');
+  document.getElementById('otp-input').value = '';
+
+  if(OTP_API_BASE){
+    document.getElementById('otp-banner').innerHTML = `Sending OTP to your registered mobile number ending in <strong>${maskMobile(mobile)}</strong>…`;
+    showStep('otp-step');
+    try{
+      await sendRealOtp(mobile);
+      document.getElementById('otp-banner').innerHTML = `An OTP has been sent via SMS to the mobile number ending in <strong>${maskMobile(mobile)}</strong>.`;
+    }catch(err){
+      showError('otp-error', err.message || 'Could not send OTP. Please try again.');
+    }
+  } else {
+    pendingOtp = String(Math.floor(100000 + Math.random() * 900000));
+    document.getElementById('otp-banner').innerHTML =
+      `An OTP would be sent to the mobile number ending in <strong>${maskMobile(mobile)}</strong>.<br/>
+       <strong>DEMO MODE</strong> — no backend is configured, so no real SMS is sent. Your test OTP is <strong>${pendingOtp}</strong>.`;
+    showStep('otp-step');
+  }
+}
+let otpPurpose = null;
+
+async function verifyOtpStep(){
+  const entered = document.getElementById('otp-input').value.trim();
+  const mobile = otpPurpose === 'signup' ? pendingSignupData.mobile : pendingLoginUser.mobile;
+
+  let isValid;
+  if(OTP_API_BASE){
+    try{ isValid = await verifyRealOtp(mobile, entered); }
+    catch(e){ showError('otp-error','Could not verify OTP. Please try again.'); return; }
+  } else {
+    isValid = entered === pendingOtp;
+  }
+  if(!isValid){ showError('otp-error','Incorrect OTP. Please try again.'); return; }
+
+  if(otpPurpose === 'signup'){
+    users.push(pendingSignupData);
+    await saveUsers(users);
+    currentUser = pendingSignupData;
+  } else {
+    currentUser = pendingLoginUser;
+  }
+  pendingOtp = null; pendingLoginUser = null; pendingSignupData = null;
+  enterApp();
+}
+function resendOtp(){
+  const mobile = otpPurpose === 'signup' ? pendingSignupData.mobile : pendingLoginUser.mobile;
+  sendOtpFor(mobile, otpPurpose);
+}
+function cancelOtpStep(){
+  pendingOtp = null; pendingLoginUser = null; pendingSignupData = null;
+  showStep('credentials-step');
+}
+
+function continueAsGuest(){
+  currentUser = { id:'guest-'+Date.now(), name:'Guest Citizen', username:'guest', mobile:'—' };
+  enterApp();
+}
+
+/* ---- Forgot password ---- */
+function startForgotPassword(){
+  hideError('forgot-error');
+  document.getElementById('forgot-username').value = '';
+  showStep('forgot-lookup-step');
+}
+async function sendForgotOtp(){
+  const username = document.getElementById('forgot-username').value.trim();
+  const user = users.find(u => u.username === username);
+  if(!user){ showError('forgot-error','No account found with that username.'); return; }
+  forgotUser = user;
+  hideError('reset-error');
+  document.getElementById('reset-success').style.display = 'none';
+  document.getElementById('reset-otp-input').value = '';
+  document.getElementById('reset-new-password').value = '';
+
+  if(OTP_API_BASE){
+    document.getElementById('reset-otp-banner').innerHTML = `Sending OTP to the mobile number ending in <strong>${maskMobile(user.mobile)}</strong>…`;
+    showStep('forgot-reset-step');
+    try{
+      await sendRealOtp(user.mobile);
+      document.getElementById('reset-otp-banner').innerHTML = `An OTP has been sent via SMS to the mobile number ending in <strong>${maskMobile(user.mobile)}</strong>.`;
+    }catch(err){
+      showError('reset-error', err.message || 'Could not send OTP. Please try again.');
+    }
+  } else {
+    pendingOtp = String(Math.floor(100000 + Math.random() * 900000));
+    document.getElementById('reset-otp-banner').innerHTML =
+      `An OTP would be sent to the mobile number ending in <strong>${maskMobile(user.mobile)}</strong>.<br/>
+       <strong>DEMO MODE</strong> — no backend is configured. Your test OTP is <strong>${pendingOtp}</strong>.`;
+    showStep('forgot-reset-step');
+  }
+}
+async function confirmPasswordReset(){
+  hideError('reset-error');
+  const entered = document.getElementById('reset-otp-input').value.trim();
+  const newPassword = document.getElementById('reset-new-password').value;
+
+  let isValid;
+  if(OTP_API_BASE){
+    try{ isValid = await verifyRealOtp(forgotUser.mobile, entered); }
+    catch(e){ showError('reset-error','Could not verify OTP. Please try again.'); return; }
+  } else {
+    isValid = entered === pendingOtp;
+  }
+  if(!isValid){ showError('reset-error','Incorrect OTP. Please try again.'); return; }
+  if(!newPassword || newPassword.length < 4){ showError('reset-error','Password must be at least 4 characters.'); return; }
+
+  forgotUser.password = newPassword;
+  await saveUsers(users);
+  const successEl = document.getElementById('reset-success');
+  successEl.textContent = 'Password reset successfully. You can now log in.';
+  successEl.style.display = 'block';
+  pendingOtp = null;
+  setTimeout(cancelForgot, 1500);
+}
+function cancelForgot(){
+  forgotUser = null; pendingOtp = null;
+  setAuthMode('login');
+}
+
+/* ============================================================
+   App shell
+   ============================================================ */
+function logout(){
+  currentUser = null;
+  document.getElementById('app-view').style.display = 'none';
+  document.getElementById('auth-view').style.display = 'flex';
+  document.getElementById('auth-username').value = '';
+  document.getElementById('auth-password').value = '';
+  document.getElementById('auth-mobile').value = '';
+  setAuthMode('login');
+}
+function enterApp(){
+  document.getElementById('auth-view').style.display = 'none';
+  document.getElementById('app-view').style.display = 'block';
+  document.getElementById('user-name-chip').textContent = currentUser.name;
+  switchTab('report');
+}
+function switchTab(tab){
+  document.getElementById('report-view').style.display = tab==='report' ? 'block' : 'none';
+  document.getElementById('myreports-view').style.display = tab==='myreports' ? 'block' : 'none';
+  document.getElementById('tab-report').classList.toggle('active', tab==='report');
+  document.getElementById('tab-myreports').classList.toggle('active', tab==='myreports');
+  if(tab==='myreports') renderMyReports();
+}
+
+/* ============================================================
+   Report form state
+   ============================================================ */
+let formState = { category:'pothole', coords:null, photo:null, rawPhoto:null, severity:'Medium' };
+
+function buildCategoryGrid(){
+  document.getElementById('cat-grid').innerHTML = Object.entries(CATEGORIES).map(([key,c])=>`
+    <button type="button" class="cat-btn ${key===formState.category?'active':''}" style="--accent:${c.color}" onclick="selectCategory('${key}')">
+      ${svgIcon(key,17)} ${c.label}
+    </button>`).join('');
+}
+function selectCategory(key){ formState.category = key; buildCategoryGrid(); }
+
+function buildSeverityRow(){
+  document.getElementById('sev-row').innerHTML = ['Low','Medium','High'].map(s=>`
+    <button type="button" class="sev-btn ${s===formState.severity?'active':''}" onclick="selectSeverity('${s}')">${s}</button>`).join('');
+}
+function selectSeverity(s){ formState.severity = s; buildSeverityRow(); }
+
+function onLocationTyped(){
+  formState.coords = null;
+  document.getElementById('coord-note').style.display='none';
+  stampPhoto();
+  checkSubmitEnabled();
+}
+function checkSubmitEnabled(){
+  document.getElementById('submit-btn').disabled = !document.getElementById('loc-input').value.trim();
+}
+
+function useGPS(){
+  const btn = document.getElementById('gps-btn');
+  const label = document.getElementById('gps-label');
+  const errBox = document.getElementById('locate-error');
+  errBox.style.display='none';
+  if(!navigator.geolocation){ errBox.textContent = "GPS isn't available on this device."; errBox.style.display='block'; return; }
+  btn.classList.add('spin'); label.textContent = 'Locating…';
+  navigator.geolocation.getCurrentPosition(async (pos)=>{
+    const { latitude, longitude } = pos.coords;
+    formState.coords = { lat: latitude, lng: longitude };
+    try{
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`);
+      const data = await res.json();
+      document.getElementById('loc-input').value = data.display_name || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+    }catch(e){ document.getElementById('loc-input').value = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`; }
+    const note = document.getElementById('coord-note');
+    note.style.display='block';
+    note.innerHTML = `✓ Pinned at ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+    btn.classList.remove('spin'); label.textContent = 'Use GPS';
+    stampPhoto(); checkSubmitEnabled();
+  }, (err)=>{
+    btn.classList.remove('spin'); label.textContent = 'Use GPS';
+    errBox.textContent = err.code === err.PERMISSION_DENIED ? 'Location permission denied. Type your address above.' : "Couldn't get your location. Type your address above.";
+    errBox.style.display='block';
+  }, { enableHighAccuracy:true, timeout:10000 });
+}
+
+function onPhoto(e){
+  const file = e.target.files && e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{ formState.rawPhoto = reader.result; stampPhoto(); };
+  reader.readAsDataURL(file);
+}
+let cameraStream = null;
+function openCamera(){
+  document.getElementById('camera-error').style.display = 'none';
+  document.getElementById('camera-overlay').classList.add('open');
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+    .then(stream => { cameraStream = stream; document.getElementById('camera-video').srcObject = stream; })
+    .catch(() => {
+      const errBox = document.getElementById('camera-error');
+      errBox.textContent = 'Camera access denied or unavailable. Use "Upload" instead.';
+      errBox.style.display = 'block';
+    });
+}
+function closeCamera(){
+  document.getElementById('camera-overlay').classList.remove('open');
+  if(cameraStream){ cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+}
+function capturePhoto(){
+  const video = document.getElementById('camera-video');
+  if(!video.videoWidth) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  formState.rawPhoto = canvas.toDataURL('image/jpeg', 0.92);
+  stampPhoto();
+  closeCamera();
+}
+function truncateText(ctx, text, maxWidth){
+  if(ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while(t.length > 1 && ctx.measureText(t + '…').width > maxWidth){ t = t.slice(0,-1); }
+  return t + '…';
+}
+function stampPhoto(){
+  if(!formState.rawPhoto) return;
+  const locText = document.getElementById('loc-input').value.trim();
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width; canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const bandHeight = Math.max(64, Math.round(img.height * 0.15));
+    const grad = ctx.createLinearGradient(0, img.height - bandHeight, 0, img.height);
+    grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.68)');
+    ctx.fillStyle = grad; ctx.fillRect(0, img.height - bandHeight, img.width, bandHeight);
+    const pad = Math.max(10, Math.round(img.width * 0.025));
+    const baseFont = Math.max(13, Math.round(img.width * 0.026));
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `600 ${baseFont}px 'IBM Plex Sans', sans-serif`;
+    ctx.fillStyle = '#F5F1E8';
+    const locLine = '\u{1F4CD} ' + (locText || 'Location not specified');
+    ctx.fillText(truncateText(ctx, locLine, img.width - pad * 2), pad, img.height - bandHeight * 0.45);
+    const now = new Date();
+    const dateStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+    const coordStr = formState.coords ? `${formState.coords.lat.toFixed(5)}, ${formState.coords.lng.toFixed(5)} \u00B7 ` : '';
+    ctx.font = `500 ${Math.round(baseFont * 0.76)}px 'IBM Plex Mono', monospace`;
+    ctx.fillStyle = '#F2B33D';
+    ctx.fillText(truncateText(ctx, coordStr + dateStr, img.width - pad * 2), pad, img.height - bandHeight * 0.14);
+    formState.photo = canvas.toDataURL('image/jpeg', 0.9);
+    document.getElementById('photo-drop').innerHTML = `<img src="${formState.photo}" alt="Geo-tagged issue photo" />`;
+  };
+  img.src = formState.rawPhoto;
+}
+
+async function submitReport(){
+  const location = document.getElementById('loc-input').value.trim();
+  if(!location) return;
+  seq++;
+  const newReport = {
+    id: seq, ticket: ticketNo(seq), category: formState.category,
+    description: document.getElementById('desc-input').value.trim(),
+    location, coords: formState.coords, status:'Reported',
+    severity: formState.severity, photo: formState.photo,
+    createdAt: new Date().toISOString(),
+    reporterId: currentUser.id, reporterName: currentUser.name, reporterMobile: currentUser.mobile,
+  };
+  reports.unshift(newReport);
+  await saveReports(reports.map(r => ({ ...r, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt })));
+
+  document.getElementById('loc-input').value = '';
+  document.getElementById('desc-input').value = '';
+  document.getElementById('photo-input').value = '';
+  document.getElementById('photo-drop').innerHTML = `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+    <span style="font-size:13px;">No photo added yet</span>`;
+  document.getElementById('coord-note').style.display='none';
+  document.getElementById('locate-error').style.display='none';
+  formState = { category:'pothole', coords:null, photo:null, rawPhoto:null, severity:'Medium' };
+  buildCategoryGrid(); buildSeverityRow(); checkSubmitEnabled();
+
+  openDocket({ ...newReport, createdAt: new Date(newReport.createdAt) });
+}
+
+/* ============================================================
+   My Reports
+   ============================================================ */
+function renderMyReports(){
+  const mine = reports.filter(r => r.reporterId === currentUser.id).sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt));
+  const list = document.getElementById('my-reports-list');
+  if(mine.length === 0){ list.innerHTML = `<div class="empty-note">You haven't submitted any reports yet.</div>`; return; }
+  list.innerHTML = mine.map(r => {
+    const cat = CATEGORIES[r.category];
+    return `
+    <div class="report-card" onclick='openDocket(${JSON.stringify({...r, createdAt: r.createdAt}).replace(/'/g, "&apos;")})'>
+      ${r.photo ? `<img src="${r.photo}" alt="" />` : `<span class="stamp" style="background:${cat.color}; width:48px; height:48px;">${svgIcon(r.category,20)}</span>`}
+      <div class="info">
+        <div class="ticket">${r.ticket}</div>
+        <div class="loc">${r.location}</div>
+        <div style="font-size:11px; color:var(--muted2);">${cat.label} · ${cat.dept}</div>
+      </div>
+      <span class="status-pill" style="background:${STATUS_COLOR[r.status]}">${r.status}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+   Docket modal
+   ============================================================ */
+function openDocket(r){
+  if(typeof r.createdAt === 'string') r.createdAt = new Date(r.createdAt);
+  const cat = CATEGORIES[r.category];
+  document.getElementById('docket-ticket').textContent = r.ticket;
+  document.getElementById('docket-stamp').style.background = cat.color;
+  document.getElementById('docket-stamp').innerHTML = svgIcon(r.category,14);
+  document.getElementById('docket-catname').textContent = cat.label + ' · ' + cat.dept;
+  document.getElementById('docket-loc').textContent = r.location;
+  const coordEl = document.getElementById('docket-coords');
+  if(r.coords){ coordEl.style.display='block'; coordEl.textContent = `${r.coords.lat.toFixed(5)}, ${r.coords.lng.toFixed(5)}`; }
+  else coordEl.style.display='none';
+  document.getElementById('docket-desc').textContent = r.description || 'No additional details provided.';
+  document.getElementById('docket-status').textContent = r.status;
+  document.getElementById('docket-date').textContent = r.createdAt.toLocaleDateString();
+  document.getElementById('docket-label').style.color = cat.color;
+  document.getElementById('overlay').classList.add('open');
+}
+function closeDocket(){ document.getElementById('overlay').classList.remove('open'); }
+
+/* ============================================================
+   Init
+   ============================================================ */
+(async function init(){
+  users = await loadUsers();
+  reports = await loadReports();
+  seq = reports.length ? Math.max(...reports.map(r => r.id)) : 0;
+  buildCategoryGrid();
+  buildSeverityRow();
+})();
+</script>
+<footer class="gov-footer">
+  <div class="gov-footer-inner">
+    <div>© 2026 CivicWorks — Guntur Municipal Corporation Civic Technology Initiative. All Rights Reserved.</div>
+    <div class="gov-footer-links"><a href="#">Privacy Policy</a>·<a href="#">Terms of Use</a>·<a href="#">Accessibility Statement</a>·<a href="#">Sitemap</a></div>
+    <div class="gov-footer-disclaimer">This is a conceptual prototype built for demonstration purposes and is not an official government website.</div>
+  </div>
+</footer>
+
+<script>
+let fontStep = 0;
+function adjustFontSize(dir){
+  fontStep = dir === 0 ? 0 : Math.max(-2, Math.min(2, fontStep + dir));
+  document.documentElement.style.fontSize = (16 + fontStep * 1.5) + 'px';
+}
+</script>
+
+</body>
+</html>
